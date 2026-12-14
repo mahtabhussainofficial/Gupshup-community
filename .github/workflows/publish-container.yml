@@ -37,4 +37,5 @@ jobs:
             ghcr.io/mahtabhussainofficial/gupshup-community:${{ github.sha }}
 
       - name: Show image tag for Azure deployment
-        run: echo "Published image: ghcr.io/mahtabhussainofficial/gupshup-community:${GITHUB_SHA}" >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          echo "Published image: ghcr.io/mahtabhussainofficial/gupshup-community:${GITHUB_SHA}" >> "$GITHUB_STEP_SUMMARY"
