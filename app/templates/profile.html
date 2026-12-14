@@ -3,11 +3,11 @@
 {% block page %}profile{% endblock %}
 {% block content %}
 <div class="narrow-page">
-  <a class="back-link" href="/">← Back to the feed</a>
+  <a class="back-link" href="/">← Community feed</a>
   <section id="profile" class="profile-card" data-username="{{ username }}"></section>
-  <div class="profile-post-heading"><div><p class="eyebrow">FROM THIS MEMBER</p><h2>Conversations</h2></div></div>
+  <div class="profile-post-heading"><div><p class="eyebrow">MEMBER POSTS</p><h2>Discussions</h2></div></div>
   <section id="posts" class="post-list" aria-live="polite"></section>
-  <p id="empty" class="empty-state" hidden><span aria-hidden="true">✳</span><strong>No posts just yet.</strong><span>When this member shares something, it’ll show up here.</span></p>
-  <button id="load-more" class="secondary load-more" hidden>Load more conversations <span aria-hidden="true">↓</span></button>
+  <p id="empty" class="empty-state" hidden><strong>No discussions yet.</strong><span>Posts from this member will appear here.</span></p>
+  <button id="load-more" class="secondary load-more" hidden>Load more discussions</button>
 </div>
 {% endblock %}

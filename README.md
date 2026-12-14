@@ -66,7 +66,7 @@ The project is intentionally designed as a practical, maintainable reference app
 | Email | Console backend for development or SMTP |
 | Testing | Pytest, HTTPX, FastAPI `TestClient` |
 | Local orchestration | Docker Compose |
-| Cloud deployment | Microsoft Azure App Service and Azure Database for PostgreSQL |
+| Cloud deployment | Azure App Service, Azure Container Apps, and Azure Database for PostgreSQL |
 
 ---
 
@@ -547,20 +547,74 @@ alembic history
 
 ## Azure deployment
 
-The repository includes a detailed guide in [`DEPLOY_AZURE.md`](./DEPLOY_AZURE.md). It documents two supported approaches:
+The project can run on Azure App Service or in Azure Container Apps. The step-by-step App Service guide is in [`DEPLOY_AZURE.md`](./DEPLOY_AZURE.md). The live community demo currently runs as a **Docker container in Azure Container Apps**:
 
-1. **Code deployment to Linux App Service** — suitable for a low-cost learning/demo deployment.
-2. **Container deployment** — uses the repository's Docker image and requires a paid App Service tier that supports custom containers.
+<https://gupshup.blacktree-a2b26761.centralindia.azurecontainerapps.io/>
 
-The Azure deployment flow uses:
+### Update the existing Azure Container App
 
-- Azure Database for PostgreSQL Flexible Server
-- Azure App Service
-- Environment variables for database, JWT, media, and SMTP configuration
-- `startup.sh` to run migrations and start Uvicorn
-- `/health` for post-deployment verification
+Pushing a commit to GitHub does **not** update a manually deployed container. Azure runs the image/revision that was last deployed. To build the current source and roll out a new revision:
 
-Before deploying, set a production `SECRET_KEY`, use `ENVIRONMENT=production`, configure `APP_BASE_URL` with the real HTTPS URL, and never package `.env`, `.git`, `venv`, test data, or local media into a deployment archive.
+1. Install the [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli), open PowerShell in the repository root, and sign in to the Azure account that owns the app:
+
+   ```powershell
+   az login
+   az extension add --name containerapp --upgrade
+   ```
+
+2. Find the existing app's resource group and Container Apps environment. The app name is `gupshup`:
+
+   ```powershell
+   $app = az containerapp list --query "[?name=='gupshup'] | [0]" --output json | ConvertFrom-Json
+   if (-not $app) { throw "Container App 'gupshup' was not found in the selected subscription." }
+   $resourceGroup = $app.resourceGroup
+   $environment = ($app.properties.environmentId -split '/')[-1]
+   "App: $($app.name)  Resource group: $resourceGroup  Environment: $environment"
+   ```
+
+   If the app is not found, select the correct subscription in Azure Portal or run `az account set --subscription <SUBSCRIPTION_ID>`, then repeat this step.
+
+3. Pull the latest source and deploy it from this repository's root folder. Azure builds from the included `Dockerfile`, pushes the image to a registry, and updates the existing app:
+
+   ```powershell
+   git pull origin main
+   az containerapp up `
+     --name gupshup `
+     --resource-group $resourceGroup `
+     --environment $environment `
+     --source . `
+     --ingress external `
+     --target-port 8000
+   ```
+
+   Keep the same resource group and environment as the existing app; otherwise Azure may create extra resources. Review the CLI output for any new registry or monitoring resources and their costs. This source-build flow uses the Dockerfile and can build in Azure, so Docker Desktop does not have to be running locally.
+
+4. Verify the deployment. The health endpoint should return `{"status":"ok","database":"ok"}`:
+
+   ```powershell
+   $fqdn = az containerapp show --name gupshup --resource-group $resourceGroup --query "properties.configuration.ingress.fqdn" --output tsv
+   Invoke-RestMethod "https://$fqdn/health"
+   ```
+
+   Then open the site and hard-refresh it with **Ctrl+Shift+R**. The app also versions its CSS and JavaScript URLs so browsers fetch updated frontend assets after a release.
+
+### Optional: deploy on every GitHub push
+
+For automatic deployments, Azure's `az containerapp up --repo` command can connect the GitHub repository and create a GitHub Actions workflow. Run this **once**, after confirming the app, resource group, and environment above:
+
+```powershell
+az containerapp up `
+  --name gupshup `
+  --repo https://github.com/mahtabhussainofficial/Gupshup-Social-media-platform `
+  --resource-group $resourceGroup `
+  --environment $environment `
+  --ingress external `
+  --target-port 8000
+```
+
+Follow any Azure/GitHub authorization prompts, then check the repository's **Actions** tab and the generated workflow before relying on it. Azure may need permission to create a service principal and registry access. Do not rerun this setup command repeatedly: it can create duplicate workflows. Once automatic deployment is confirmed, future pushes to the configured branch should build and roll out the container image; use the manual steps above if the workflow is not created or fails.
+
+For either hosting option, set a unique production `SECRET_KEY`, use `ENVIRONMENT=production`, set `APP_BASE_URL` to the real HTTPS URL, and keep secrets out of Git. The `/health` endpoint verifies both the app and its database connection.
 
 ---
 

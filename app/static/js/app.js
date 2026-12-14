@@ -137,7 +137,7 @@ function renderPost(item, { detail = false, onDeleted } = {}) {
   const voteButton = h("button", { type: "button", "aria-pressed": String(state.voted) });
   const paint = () => {
     voteButton.setAttribute("aria-pressed", String(state.voted));
-    voteButton.textContent = `${state.voted ? "♥" : "♡"} ${state.votes}`;
+    voteButton.textContent = `${state.voted ? "Liked" : "Like"} · ${state.votes}`;
     voteButton.setAttribute("aria-label", `${state.voted ? "Unlike" : "Like"} (${state.votes} likes)`);
   };
   paint();
@@ -153,7 +153,7 @@ function renderPost(item, { detail = false, onDeleted } = {}) {
   });
 
   const actions = h("div", { class: "post-actions" }, voteButton,
-    h("a", { class: "pill", href: `/post/${post.id}` }, `${item.comments} comment${item.comments === 1 ? "" : "s"}`));
+    h("a", { class: "pill", href: `/post/${post.id}` }, `${item.comments} ${item.comments === 1 ? "reply" : "replies"}`));
 
   if (me && me.id === post.owner_id) {
     actions.append(h("button", {
@@ -230,7 +230,7 @@ const pages = {
       }});
       composer.reset();
       composer.querySelector("[name=published]").checked = true;
-      notice("Post published.", "success");
+      notice("Discussion published.", "success");
       list.reload();
     });
     list.reload();
@@ -276,7 +276,7 @@ const pages = {
           h("div", { class: "post-head" }, h("a", { href: `/u/${encodeURIComponent(c.author.username)}` }, c.author.username), ` · ${formatDate(c.created_at)}`),
           h("p", {}, c.content),
           canDelete ? h("button", { type: "button", class: "danger", onclick: async () => {
-            if (!confirm("Delete this comment?")) return;
+            if (!confirm("Delete this reply?")) return;
             try { await api(`/comments/${c.id}`, { method: "DELETE" }); loadComments(); loadPost(); }
             catch (err) { notice(err.message); }
           }}, "Delete") : null));
@@ -287,7 +287,7 @@ const pages = {
       try {
         const { data } = await api(`/posts/${postId}/comments`);
         commentsBox.replaceChildren(...data.map(renderComment));
-        if (!data.length) commentsBox.append(h("p", { class: "muted" }, "No comments yet."));
+        if (!data.length) commentsBox.append(h("p", { class: "muted" }, "No replies yet."));
       } catch (err) { notice(err.message); }
     }
 

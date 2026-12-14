@@ -15,7 +15,7 @@ def test_pages_render(client, path):
     r = client.get(path)
     assert r.status_code == 200
     assert "text/html" in r.headers["content-type"]
-    assert '<script src="/static/js/app.js"' in r.text
+    assert '<script src="/static/js/app.js' in r.text
 
 
 def test_profile_page_escapes_username(client):

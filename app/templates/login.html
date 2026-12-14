@@ -2,26 +2,20 @@
 {% block title %}Log in · {{ app_name }}{% endblock %}
 {% block page %}login{% endblock %}
 {% block content %}
-<section class="auth-layout">
-  <div class="auth-story">
-    <p class="eyebrow"><span class="eyebrow-dot"></span> GOOD TO SEE YOU AGAIN</p>
-    <h1>Your people<br>are <em>right here.</em></h1>
-    <p>Pick up where you left off. There’s always a conversation waiting.</p>
-    <div class="auth-aside-note"><span aria-hidden="true">“</span><p>A good conversation can turn an ordinary day around.</p></div>
-  </div>
+<section class="auth-page">
   <div class="auth-card">
-    <p class="eyebrow">WELCOME BACK</p>
-    <h2>Log in to Gupshup</h2>
-    <p class="auth-caption">Come on in — your feed is just a moment away.</p>
+    <p class="eyebrow">COMMUNITY ACCOUNT</p>
+    <h1>Log in</h1>
+    <p class="auth-caption">Sign in to start or join a discussion.</p>
     <form id="login-form" class="stack">
       <label for="identifier">Email or username</label>
-      <input id="identifier" name="username" autocomplete="username" placeholder="you@example.com" required>
+      <input id="identifier" name="username" autocomplete="username" placeholder="Email or username" required>
       <label for="password">Password</label>
-      <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Your password" required>
+      <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Password" required>
       <div class="form-meta"><a href="/forgot-password">Forgot password?</a></div>
-      <button type="submit" class="wide-button">Log in <span aria-hidden="true">→</span></button>
+      <button type="submit" class="wide-button">Log in</button>
     </form>
-    <p class="auth-switch">New around here? <a href="/register">Create an account</a></p>
+    <p class="auth-switch">New to Gupshup? <a href="/register">Create an account</a></p>
   </div>
 </section>
 {% endblock %}

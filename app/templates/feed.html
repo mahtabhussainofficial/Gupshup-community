@@ -1,66 +1,45 @@
 {% extends "base.html" %}
-{% block title %}The feed · {{ app_name }}{% endblock %}
+{% block title %}Community discussions · {{ app_name }}{% endblock %}
 {% block page %}feed{% endblock %}
 {% block content %}
-<div class="feed-layout">
-  <section class="feed-column" aria-label="Community feed">
-    <header class="feed-intro">
-      <p class="eyebrow"><span class="eyebrow-dot"></span> YOUR CORNER OF THE INTERNET</p>
-      <h1>Good conversations<br>start <em>somewhere.</em></h1>
-      <p>Catch up, share a thought, and make room for a different point of view.</p>
-    </header>
+<div class="community-page">
+  <header class="community-heading">
+    <div><p class="eyebrow">GUPSHUP COMMUNITY</p><h1>Discussions</h1></div>
+    <p>Ask a question, share an idea, or join a conversation.</p>
+  </header>
 
-    <form id="composer" class="composer" autocomplete="off">
-      <div class="composer-top">
-        <span class="composer-avatar" aria-hidden="true">g</span>
-        <div><strong>Start a conversation</strong><span>There’s always room for one more voice.</span></div>
-      </div>
-      <label class="visually-hidden" for="post-title">Give your post a title</label>
-      <input id="post-title" name="title" maxlength="200" placeholder="Give it a thoughtful title…" required>
-      <label class="visually-hidden" for="post-content">What is on your mind?</label>
-      <textarea id="post-content" name="content" rows="3" maxlength="5000" placeholder="What’s on your mind? Keep it kind, keep it real." required></textarea>
-      <div class="composer-footer">
-        <label class="inline publish-option"><input type="checkbox" name="published" checked> Share with everyone</label>
-        <button type="submit"><span>Share your thought</span><span aria-hidden="true">↗</span></button>
-      </div>
-    </form>
-
-    <div class="feed-tools">
-      <div><p class="eyebrow">THE COMMUNITY</p><h2>Latest conversations</h2></div>
-      <div class="toolbar">
-        <label class="visually-hidden" for="search">Search posts</label>
-        <input id="search" type="search" placeholder="Search the feed" aria-label="Search posts">
-        <label class="visually-hidden" for="sort">Sort posts</label>
-        <select id="sort" aria-label="Sort posts">
-          <option value="newest">Newest</option>
-          <option value="oldest">Oldest</option>
-          <option value="top">Most liked</option>
-          <option value="discussed">Most discussed</option>
-        </select>
-      </div>
+  <form id="composer" class="composer" autocomplete="off">
+    <div class="composer-heading">
+      <span class="composer-icon" aria-hidden="true">+</span>
+      <div><h2>Start a discussion</h2><p>Share something with the community.</p></div>
     </div>
+    <label for="post-title">Title</label>
+    <input id="post-title" name="title" maxlength="200" placeholder="What would you like to talk about?" required>
+    <label for="post-content">Details</label>
+    <textarea id="post-content" name="content" rows="4" maxlength="5000" placeholder="Add context, ask a question, or share your point of view…" required></textarea>
+    <div class="composer-footer">
+      <label class="inline publish-option"><input type="checkbox" name="published" checked> Post to the community</label>
+      <button type="submit">Publish discussion</button>
+    </div>
+  </form>
 
-    <section id="posts" class="post-list" aria-live="polite"></section>
-    <p id="empty" class="empty-state" hidden><span aria-hidden="true">✳</span><strong>It’s a little quiet here.</strong><span>No posts match your search. Be the first to start a conversation.</span></p>
-    <button id="load-more" class="secondary load-more" hidden>Load more conversations <span aria-hidden="true">↓</span></button>
-  </section>
+  <div class="feed-tools">
+    <div><h2>Community feed</h2><p>Recent posts from members</p></div>
+    <div class="toolbar">
+      <label class="visually-hidden" for="search">Search discussions</label>
+      <input id="search" type="search" placeholder="Search discussions" aria-label="Search discussions">
+      <label class="visually-hidden" for="sort">Sort discussions</label>
+      <select id="sort" aria-label="Sort discussions">
+        <option value="newest">Newest</option>
+        <option value="oldest">Oldest</option>
+        <option value="top">Most liked</option>
+        <option value="discussed">Most replies</option>
+      </select>
+    </div>
+  </div>
 
-  <aside class="feed-aside" aria-label="About the community">
-    <section class="aside-card welcome-card">
-      <span class="aside-illustration" aria-hidden="true">☺</span>
-      <p class="eyebrow">A FRIENDLY REMINDER</p>
-      <h2>Make yourself<br>at home.</h2>
-      <p>Gupshup is better when everyone feels welcome. Share what you care about and leave space for others, too.</p>
-    </section>
-    <section class="aside-card">
-      <p class="eyebrow">A FEW GOOD HABITS</p>
-      <ul class="good-habits">
-        <li><span>01</span> Be curious, not cruel.</li>
-        <li><span>02</span> Disagree with ideas, kindly.</li>
-        <li><span>03</span> Give credit where it’s due.</li>
-      </ul>
-    </section>
-    <p class="aside-note">A small community can make a big difference. <span>✳</span></p>
-  </aside>
+  <section id="posts" class="post-list" aria-live="polite"></section>
+  <p id="empty" class="empty-state" hidden><strong>No discussions found.</strong><span>Try another search, or start a new discussion above.</span></p>
+  <button id="load-more" class="secondary load-more" hidden>Load more discussions</button>
 </div>
 {% endblock %}

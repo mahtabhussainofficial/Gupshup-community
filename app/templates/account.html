@@ -1,38 +1,37 @@
 {% extends "base.html" %}
-{% block title %}Your account · {{ app_name }}{% endblock %}
+{% block title %}Account settings · {{ app_name }}{% endblock %}
 {% block page %}account{% endblock %}
 {% block content %}
 <div class="narrow-page account-page">
-  <a class="back-link" href="/">← Back to the feed</a>
-  <header class="page-heading"><p class="eyebrow">YOUR SPACE</p><h1>Account settings</h1><p>Keep your profile feeling like you.</p></header>
+  <a class="back-link" href="/">← Community feed</a>
+  <header class="page-heading"><p class="eyebrow">YOUR ACCOUNT</p><h1>Settings</h1></header>
 
   <section class="settings-card">
-    <div class="settings-heading"><span class="settings-icon" aria-hidden="true">☺</span><div><h2>Profile picture</h2><p>A familiar face makes a friendly first impression.</p></div></div>
+    <div class="settings-heading"><div><h2>Profile picture</h2><p>JPEG, PNG or WEBP · up to 5 MB</p></div></div>
     <div class="picture-settings">
       <img id="avatar" class="avatar large" src="/static/img/default-avatar.svg" alt="Your profile picture">
       <form id="picture-form" class="stack">
         <label for="picture">Choose an image</label>
         <input id="picture" name="file" type="file" accept="image/jpeg,image/png,image/webp" required>
-        <small class="field-hint">JPEG, PNG or WEBP · up to 5 MB</small>
-        <div class="row settings-actions"><button type="submit">Upload photo</button><button type="button" id="remove-picture" class="secondary">Remove photo</button></div>
+        <div class="row settings-actions"><button type="submit">Upload picture</button><button type="button" id="remove-picture" class="secondary">Remove picture</button></div>
       </form>
     </div>
   </section>
 
   <section class="settings-card">
-    <div class="settings-heading"><span class="settings-icon" aria-hidden="true">✎</span><div><h2>Profile details</h2><p>Tell people a little about yourself.</p></div></div>
+    <div class="settings-heading"><div><h2>Profile details</h2><p>Update how you appear to other members.</p></div></div>
     <form id="profile-form" class="stack">
       <label for="username">Username</label>
       <input id="username" name="username" pattern="[A-Za-z0-9_]{3,30}" minlength="3" maxlength="30" required>
-      <label for="bio">A little about you</label>
-      <textarea id="bio" name="bio" rows="4" maxlength="300" placeholder="The things you love, what you’re curious about…"></textarea>
+      <label for="bio">Bio</label>
+      <textarea id="bio" name="bio" rows="4" maxlength="300" placeholder="A few words about yourself"></textarea>
       <p class="account-email">Signed in as <strong id="email"></strong></p>
       <button type="submit">Save profile</button>
     </form>
   </section>
 
   <section class="settings-card">
-    <div class="settings-heading"><span class="settings-icon" aria-hidden="true">⌑</span><div><h2>Change password</h2><p>Choose a password that’s easy for you to remember and hard to guess.</p></div></div>
+    <div class="settings-heading"><div><h2>Password</h2><p>Change the password for your account.</p></div></div>
     <form id="password-form" class="stack">
       <label for="current-password">Current password</label>
       <input id="current-password" name="current_password" type="password" autocomplete="current-password" required>
