@@ -17,7 +17,7 @@ def list_comments(post: models.Post = Depends(get_visible_post), db: Session = D
         db.query(models.Comment)
         .options(joinedload(models.Comment.author))
         .filter(models.Comment.post_id == post.id)
-        .order_by(models.Comment.created_at.asc(), models.Comment.id.asc())
+        .order_by(models.Comment.accepted.desc(), models.Comment.created_at.asc(), models.Comment.id.asc())
         .limit(limit).offset(skip).all()
     )
 
@@ -31,6 +31,37 @@ def add_comment(payload: schemas.CommentCreate, post: models.Post = Depends(get_
     if not comment.content:
         raise HTTPException(422, detail="Comment cannot be empty")
     db.add(comment)
+    db.commit()
+    db.refresh(comment)
+    return comment
+
+
+@router.post("/comments/{comment_id}/accept", response_model=schemas.CommentResponse)
+def toggle_accepted_answer(comment_id: int, db: Session = Depends(get_db),
+                           current_user: models.Users = Depends(oauth2.get_current_user)):
+    comment = db.query(models.Comment).filter(models.Comment.id == comment_id).first()
+    if comment is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Reply does not exist")
+
+    # Lock the question row so two answer selections cannot race each other.
+    post = db.query(models.Post).filter(models.Post.id == comment.post_id).with_for_update().first()
+    if post is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Question does not exist")
+    if post.owner_id != current_user.id:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Only the question author can accept an answer")
+    if post.kind != "question":
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="Only questions can have an accepted answer")
+
+    if comment.accepted:
+        comment.accepted = False
+    else:
+        db.query(models.Comment).filter(
+            models.Comment.post_id == post.id,
+            models.Comment.id != comment.id,
+            models.Comment.accepted.is_(True),
+        ).update({models.Comment.accepted: False}, synchronize_session=False)
+        comment.accepted = True
+
     db.commit()
     db.refresh(comment)
     return comment

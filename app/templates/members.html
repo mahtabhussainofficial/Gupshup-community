@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Members · {{ app_name }}{% endblock %}
+{% block page %}members{% endblock %}
+{% block content %}
+<div class="community-page members-page">
+  <header class="community-heading">
+    <div><p class="eyebrow">PEOPLE LEARNING &amp; BUILDING</p><h1>Meet the members</h1></div>
+    <p>Find students and developers to learn from, reply to, and build alongside.</p>
+  </header>
+  <div class="member-tools">
+    <label class="visually-hidden" for="member-search">Search members by username</label>
+    <input id="member-search" type="search" maxlength="30" placeholder="Search usernames" aria-label="Search members">
+  </div>
+  <section id="members" class="member-grid" aria-live="polite"></section>
+  <p id="members-empty" class="empty-state" hidden><strong>No members found.</strong><span>Try a different username.</span></p>
+  <button id="members-more" class="secondary load-more" hidden>Load more members</button>
+</div>
+{% endblock %}

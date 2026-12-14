@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from typing import List
+
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -107,6 +109,22 @@ def remove_picture(db: Session = Depends(get_db),
     storage.delete_profile_image(old_file)
     db.refresh(current_user)
     return current_user
+
+
+@router.get("/", response_model=List[schemas.UserPublic])
+def list_members(response: Response, db: Session = Depends(get_db),
+                 current_user: models.Users = Depends(oauth2.get_current_user),
+                 limit: int = Query(24, ge=1, le=50),
+                 skip: int = Query(0, ge=0),
+                 search: str = Query("", max_length=30)):
+    query = db.query(models.Users)
+    term = search.strip().lower()
+    if term:
+        escaped = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        query = query.filter(func.lower(models.Users.username).like(f"{escaped}%", escape="\\"))
+
+    response.headers["X-Total-Count"] = str(query.with_entities(func.count(models.Users.id)).scalar())
+    return query.order_by(models.Users.id.desc()).offset(skip).limit(limit).all()
 
 
 @router.get("/{username}", response_model=schemas.UserProfile)

@@ -1,35 +1,70 @@
 {% extends "base.html" %}
-{% block title %}Community discussions · {{ app_name }}{% endblock %}
+{% block title %}{{ app_name }} · Learn, build, share{% endblock %}
 {% block page %}feed{% endblock %}
 {% block content %}
 <div class="community-page">
   <header class="community-heading">
-    <div><p class="eyebrow">GUPSHUP COMMUNITY</p><h1>Discussions</h1></div>
-    <p>Ask a question, share an idea, or join a conversation.</p>
+    <div><p class="eyebrow">A COMMUNITY FOR STUDENTS &amp; DEVELOPERS</p><h1 id="feed-title">Learn by building, together.</h1></div>
+    <p id="feed-description">Ask coding questions, share what you’re making, and help someone else get unstuck.</p>
   </header>
 
   <form id="composer" class="composer" autocomplete="off">
     <div class="composer-heading">
       <span class="composer-icon" aria-hidden="true">+</span>
-      <div><h2>Start a discussion</h2><p>Share something with the community.</p></div>
+      <div><h2 id="composer-title">Start a discussion</h2><p id="composer-subtitle">Questions, ideas, works in progress — bring them here.</p></div>
     </div>
-    <label for="post-title">Title</label>
-    <input id="post-title" name="title" maxlength="200" placeholder="What would you like to talk about?" required>
-    <label for="post-content">Details</label>
-    <textarea id="post-content" name="content" rows="4" maxlength="5000" placeholder="Add context, ask a question, or share your point of view…" required></textarea>
+    <div class="composer-fields">
+      <div class="field-pair">
+        <div>
+          <label for="post-kind">Post type</label>
+          <select id="post-kind" name="kind">
+            <option value="discussion">Discussion</option>
+            <option value="question">Question</option>
+            <option value="project">Project showcase</option>
+          </select>
+        </div>
+        <div>
+          <label for="post-topic">Topic</label>
+          <select id="post-topic" name="topic">
+            <option value="general">General</option>
+            <option value="web-dev">Web development</option>
+            <option value="ai-ml">AI &amp; machine learning</option>
+            <option value="data">Data &amp; databases</option>
+            <option value="career">Career &amp; study</option>
+          </select>
+        </div>
+      </div>
+      <label for="post-title">Title</label>
+      <input id="post-title" name="title" maxlength="200" placeholder="What are you working on or wondering about?" required>
+      <label for="post-content">Details</label>
+      <textarea id="post-content" name="content" rows="4" maxlength="5000" placeholder="Add enough detail so other members can help or join in…" required></textarea>
+      <div id="project-link-field" class="project-link-field" hidden>
+        <label for="project-url">Project or demo link <span class="field-hint inline-hint">optional</span></label>
+        <input id="project-url" name="project_url" type="url" maxlength="500" placeholder="https://…">
+      </div>
+    </div>
     <div class="composer-footer">
       <label class="inline publish-option"><input type="checkbox" name="published" checked> Post to the community</label>
-      <button type="submit">Publish discussion</button>
+      <button type="submit">Publish post</button>
     </div>
   </form>
 
   <div class="feed-tools">
-    <div><h2>Community feed</h2><p>Recent posts from members</p></div>
+    <div><h2 id="list-heading">Latest from the community</h2><p id="list-description">Browse questions, discussions, and project showcases</p></div>
     <div class="toolbar">
-      <label class="visually-hidden" for="search">Search discussions</label>
-      <input id="search" type="search" placeholder="Search discussions" aria-label="Search discussions">
-      <label class="visually-hidden" for="sort">Sort discussions</label>
-      <select id="sort" aria-label="Sort discussions">
+      <label class="visually-hidden" for="search">Search posts</label>
+      <input id="search" type="search" placeholder="Search posts" aria-label="Search posts">
+      <label class="visually-hidden" for="filter-topic">Filter by topic</label>
+      <select id="filter-topic" aria-label="Filter by topic">
+        <option value="">All topics</option>
+        <option value="general">General</option>
+        <option value="web-dev">Web development</option>
+        <option value="ai-ml">AI &amp; machine learning</option>
+        <option value="data">Data &amp; databases</option>
+        <option value="career">Career &amp; study</option>
+      </select>
+      <label class="visually-hidden" for="sort">Sort posts</label>
+      <select id="sort" aria-label="Sort posts">
         <option value="newest">Newest</option>
         <option value="oldest">Oldest</option>
         <option value="top">Most liked</option>
@@ -39,7 +74,7 @@
   </div>
 
   <section id="posts" class="post-list" aria-live="polite"></section>
-  <p id="empty" class="empty-state" hidden><strong>No discussions found.</strong><span>Try another search, or start a new discussion above.</span></p>
-  <button id="load-more" class="secondary load-more" hidden>Load more discussions</button>
+  <p id="empty" class="empty-state" hidden><strong>No posts found.</strong><span>Try another topic or start a new post above.</span></p>
+  <button id="load-more" class="secondary load-more" hidden>Load more posts</button>
 </div>
 {% endblock %}

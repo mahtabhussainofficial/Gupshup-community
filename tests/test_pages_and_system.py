@@ -10,7 +10,8 @@ from tests.conftest import ROOT, TEST_DB_URL
 
 
 @pytest.mark.parametrize("path", ["/", "/login", "/register", "/forgot-password",
-                                  "/reset-password?token=abc", "/account", "/post/1", "/u/alice"])
+                                  "/reset-password?token=abc", "/account", "/post/1", "/u/alice",
+                                  "/members"])
 def test_pages_render(client, path):
     r = client.get(path)
     assert r.status_code == 200

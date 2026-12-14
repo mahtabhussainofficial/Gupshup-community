@@ -1,10 +1,10 @@
 # Gupshup
 
-### A production-minded social media platform built with FastAPI and PostgreSQL
+### A community for students and developers to learn and build together
 
-Gupshup is a full-stack social media application that combines a clean, server-rendered web experience with a documented JSON API. Users can create accounts, publish posts, manage drafts, interact through likes and comments, maintain their profiles, upload profile pictures, and recover access through password-reset emails.
+Gupshup is a community platform where students and developers ask coding questions, share projects and works in progress, and help each other get unstuck. Members can create accounts, post discussions, mark the answer that solved a question, browse topic-based feeds, and discover other members.
 
-The project is intentionally designed as a practical, maintainable reference application: the web interface and API share the same authentication, validation, authorization, and database layers, so business rules are not duplicated across clients.
+The web experience and the JSON API share the same authentication, validation, authorization, and database layers, so business rules are not duplicated across clients.
 
 > **Project status:** Gupshup is a working learning and portfolio project with local Docker support, PostgreSQL-backed tests, database migrations, and an Azure deployment guide. Review the production limitations before using it for a public, high-traffic deployment.
 
@@ -37,12 +37,15 @@ The project is intentionally designed as a practical, maintainable reference app
 ## Highlights
 
 - **Full-stack FastAPI application** with one codebase for frontend pages and REST-style JSON endpoints.
+- **Question-and-answer discussions**: post a question, collect answers, and mark the accepted solution.
+- **Topic-based community feeds** for web development, AI/ML, data, and career/study, plus project showcases with demo links.
+- **Member directory** with username search and paginated profiles.
 - **JWT bearer authentication** with login by either email address or username.
 - **Post publishing workflow** with published posts and owner-only drafts.
 - **Social interactions** including likes, comments, post search, sorting, and pagination.
 - **Profile management** with bios, case-insensitive unique usernames, and validated profile pictures.
 - **Password recovery** with expiring, single-use reset links and pluggable email delivery.
-- **PostgreSQL-first persistence** using SQLAlchemy and Alembic.
+- **PostgreSQL-first persistence** using SQLAlchemy and Alembic, with composite indexes for feed, topic, profile, and reply queries.
 - **Secure media handling** with image format validation, size limits, pixel limits, resizing, and randomized filenames.
 - **Responsive server-rendered UI** using Jinja2 templates, CSS, and vanilla JavaScript.
 - **Operational health endpoint** for Docker, Azure App Service, and monitoring integrations.
@@ -120,9 +123,16 @@ FastAPI application
 - Create, edit, and delete your own posts.
 - Publish immediately or save a draft.
 - Drafts remain invisible to other users and behave like not-found resources when accessed by unauthorized users.
+
+### Discussions and questions
+
+- Choose a post type: discussion, question, or project showcase.
+- Attach a topic — general, web development, AI/ML, data, or career/study — so the feed can be filtered.
+- Project showcases can include an optional validated demo/repository link.
+- Ask a question and mark one reply as the accepted answer; accepting a different answer moves the badge, and solved questions are marked in the feed.
 - Browse posts with:
   - text search across title and content;
-  - filtering by owner;
+  - filtering by owner, type, and topic;
   - newest, oldest, top-voted, or most-discussed sorting;
   - bounded pagination;
   - total-result information through the `X-Total-Count` response header.
@@ -132,6 +142,7 @@ FastAPI application
 - Like a visible post once.
 - Remove your own like.
 - View and add comments on visible posts.
+- On questions, the question author can accept or unaccept a reply as the answer.
 - A comment can be deleted by its author or by the owner of the related post.
 - Post responses include vote count, comment count, and whether the current user has voted.
 
@@ -336,6 +347,9 @@ pytest
 - Account registration, login, and user profile behavior
 - Password changes and password-reset lifecycle
 - Post visibility, drafts, ownership, editing, and deletion
+- Post types, topics, project links, and filtered feeds
+- Accepted answers and authorization rules for questions
+- Member directory search, ordering, and pagination
 - Search, sorting, pagination, and count headers
 - Voting and duplicate-vote handling
 - Comment creation, visibility, and deletion permissions
@@ -367,6 +381,7 @@ Authorization: Bearer <access-token>
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
 | `POST` | `/users/` | Register a new user |
+| `GET` | `/users/` | List members with username search and pagination |
 | `GET` | `/users/me` | Read the authenticated user |
 | `PATCH` | `/users/me` | Update the authenticated user's username or bio |
 | `POST` | `/users/me/password` | Change the authenticated user's password |
@@ -384,7 +399,9 @@ Authorization: Bearer <access-token>
 | `PUT` | `/posts/{id}` | Update an owned post |
 | `DELETE` | `/posts/{id}` | Delete an owned post |
 
-`GET /posts/` supports `limit`, `skip`, `search`, `owner`, and `sort` query parameters. Supported sort values are `newest`, `oldest`, `top`, and `discussed`. The endpoint returns `X-Total-Count`.
+`POST /posts/` accepts `kind` (`discussion`, `question`, `project`), `topic` (`general`, `web-dev`, `ai-ml`, `data`, `career`), and an optional `project_url` for project showcases.
+
+`GET /posts/` supports `limit`, `skip`, `search`, `owner`, `kind`, `topic`, and `sort` query parameters. Supported sort values are `newest`, `oldest`, `top`, and `discussed`. The endpoint returns `X-Total-Count`.
 
 ### Votes and comments
 
@@ -393,6 +410,7 @@ Authorization: Bearer <access-token>
 | `POST` | `/vote/` | Add or remove a vote using the request direction |
 | `GET` | `/posts/{post_id}/comments` | List comments for a visible post |
 | `POST` | `/posts/{post_id}/comments` | Add a comment |
+| `POST` | `/comments/{comment_id}/accept` | Accept or unaccept a reply on your question |
 | `DELETE` | `/comments/{comment_id}` | Delete a comment as its author or post owner |
 
 ### System
@@ -409,12 +427,13 @@ The same FastAPI process serves the browser experience:
 
 | URL | Page |
 | --- | --- |
-| `/` | Feed |
+| `/` | Community feed (all, questions, or projects via `?kind=`) |
 | `/login` | Login |
 | `/register` | Registration |
 | `/forgot-password` | Password-reset request |
 | `/reset-password` | Password-reset form |
 | `/account` | Account settings |
+| `/members` | Member directory |
 | `/post/{post_id}` | Post detail |
 | `/u/{username}` | User profile |
 
@@ -484,10 +503,12 @@ Users
 ### Main tables
 
 - **`users`** — email, case-insensitive unique username, password hash, bio, profile-picture filename, and creation timestamp.
-- **`posts`** — title, content, publication state, owner, and creation timestamp.
+- **`posts`** — title, content, type (`discussion`, `question`, `project`), topic, optional project link, publication state, owner, and creation timestamp.
 - **`votes`** — composite user/post key so a user can vote on a post only once.
-- **`comments`** — comment content, post, author, and creation timestamp.
+- **`comments`** — comment content, post, author, accepted-answer flag, and creation timestamp. A partial unique index guarantees at most one accepted answer per post.
 - **`password_reset_tokens`** — hashed reset token, owner, expiry time, and creation timestamp.
+
+Posts and replies have composite indexes on `(created_at, id)`, `(kind, created_at, id)`, `(topic, created_at, id)`, `(owner_id, created_at, id)`, and `(post_id, created_at, id)` so paginated feeds and threaded reads stay stable as the community grows.
 
 Posts, comments, votes, and reset tokens use cascading foreign keys where appropriate so deleted users and posts do not leave orphaned interaction records.
 
@@ -591,6 +612,19 @@ The GitHub workflow builds and publishes an image on every push to `main`; updat
 
 ## Production considerations
 
+### Capacity for a 500-member community
+
+The current design targets a community of roughly **500 registered members** with normal daily traffic, not 500 people posting at the same second. The parts that matter at that size are already in place:
+
+- Every list endpoint is paginated and capped (`limit` is bounded; posts default to 10, members to 24, replies to 50).
+- Feed, topic, profile, and reply queries have composite indexes that match their sort order.
+- The browser loads lists page by page; it never downloads the whole community in one request.
+- `GET /posts/` and `GET /users/` return `X-Total-Count` so the UI can hide "Load more" without fetching everything.
+- Routes use synchronous `def` handlers, so FastAPI runs database work in its thread pool instead of blocking the event loop.
+- The SQLAlchemy engine uses `pool_pre_ping=True`, which recovers from connections closed by Azure idle timeouts.
+
+If traffic later grows past that assumption, the next steps are to load-test with realistic concurrency, add `WEB_CONCURRENCY`/more replica workers, size the PostgreSQL connection pool to the plan's connection limit, and consider a small cache for repeated feed counts. Do not raise pagination limits to "handle more users"; that usually makes things slower.
+
 Before treating this project as a public production service, address the following:
 
 - Add login and password-reset rate limiting.
@@ -601,7 +635,7 @@ Before treating this project as a public production service, address the followi
 - Add automated backups and a tested restore procedure.
 - Add a reverse proxy or managed TLS termination appropriate to the hosting platform.
 - Review CORS origins and do not use wildcard origins with credentials.
-- Add pagination and indexing review for expected production data volumes.
+- Load-test the expected concurrent traffic before a public launch.
 - Rotate secrets through a managed secret store rather than checked-in configuration.
 - Add CI checks for tests, migrations, dependency vulnerabilities, and container builds.
 

@@ -2,7 +2,7 @@ import re
 from datetime import datetime
 from typing import Annotated, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, computed_field, field_validator
+from pydantic import AnyHttpUrl, BaseModel, ConfigDict, EmailStr, Field, computed_field, field_validator
 
 USERNAME_PATTERN = re.compile(r"^[A-Za-z0-9_]{3,30}$")
 DEFAULT_AVATAR_URL = "/static/img/default-avatar.svg"
@@ -88,10 +88,17 @@ class UserLogin(BaseModel):
 
 # --- Post schemas ---
 
+PostKind = Literal["discussion", "question", "project"]
+PostTopic = Literal["general", "web-dev", "ai-ml", "data", "career"]
+
+
 class PostCreate(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     content: str = Field(min_length=1, max_length=5000)
     published: bool = True
+    kind: PostKind = "discussion"
+    topic: PostTopic = "general"
+    project_url: Optional[AnyHttpUrl] = Field(default=None, max_length=500)
 
 
 class PostResponse(PostCreate):
@@ -110,6 +117,7 @@ class PostOut(BaseModel):
     votes: int
     comments: int = 0
     voted: bool = False
+    solved: bool = False
 
 
 SortOption = Literal["newest", "oldest", "top", "discussed"]
@@ -127,6 +135,7 @@ class CommentResponse(BaseModel):
     id: int
     post_id: int
     content: str
+    accepted: bool = False
     created_at: datetime
     author: UserPublic
 

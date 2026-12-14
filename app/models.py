@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, Index, func
+from sqlalchemy import Column, Integer, String, Boolean, CheckConstraint, ForeignKey, Index, func
 from sqlalchemy.sql.expression import text
 from sqlalchemy.sql.sqltypes import TIMESTAMP
 from sqlalchemy.orm import relationship
@@ -28,12 +28,24 @@ class Post(Base):
     id = Column(Integer, primary_key=True, nullable=False, autoincrement=True)
     title = Column(String, nullable=False)
     content = Column(String, nullable=False)
+    kind = Column(String(20), nullable=False, server_default="discussion")
+    topic = Column(String(30), nullable=False, server_default="general")
+    project_url = Column(String(500), nullable=True)
     published = Column(Boolean, server_default='TRUE', nullable=False)
     created_at = Column(TIMESTAMP(timezone=True), nullable=False, server_default=text('now()'))
-    owner_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    owner_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
 
     owner = relationship("Users", back_populates="posts")
     comments = relationship("Comment", back_populates="post", passive_deletes=True)
+
+    __table_args__ = (
+        CheckConstraint("kind IN ('discussion', 'question', 'project')", name="ck_posts_kind"),
+        CheckConstraint("topic IN ('general', 'web-dev', 'ai-ml', 'data', 'career')", name="ck_posts_topic"),
+        Index("ix_posts_created_at_id", "created_at", "id"),
+        Index("ix_posts_kind_created_at_id", "kind", "created_at", "id"),
+        Index("ix_posts_topic_created_at_id", "topic", "created_at", "id"),
+        Index("ix_posts_owner_created_at_id", "owner_id", "created_at", "id"),
+    )
 
 
 class Votes(Base):
@@ -47,12 +59,21 @@ class Comment(Base):
 
     id = Column(Integer, primary_key=True, nullable=False, autoincrement=True)
     content = Column(String, nullable=False)
-    post_id = Column(Integer, ForeignKey("posts.id", ondelete="CASCADE"), nullable=False, index=True)
+    post_id = Column(Integer, ForeignKey("posts.id", ondelete="CASCADE"), nullable=False)
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    accepted = Column(Boolean, nullable=False, server_default=text("false"))
     created_at = Column(TIMESTAMP(timezone=True), nullable=False, server_default=text('now()'))
 
     post = relationship("Post", back_populates="comments")
     author = relationship("Users")
+
+    __table_args__ = (
+        Index("ix_comments_post_created_at_id", "post_id", "created_at", "id"),
+        Index(
+            "uq_comments_one_accepted_per_post", "post_id", unique=True,
+            postgresql_where=text("accepted IS TRUE"),
+        ),
+    )
 
 
 class PasswordResetToken(Base):

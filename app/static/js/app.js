@@ -101,21 +101,40 @@ function safeNext() {
 
 let me = null;  // the logged-in user, filled by requireLogin()/loadNav()
 
+const POST_KIND_LABELS = { discussion: "Discussion", question: "Question", project: "Project showcase" };
+const POST_TOPIC_LABELS = {
+  general: "General", "web-dev": "Web development", "ai-ml": "AI & machine learning",
+  data: "Data & databases", career: "Career & study",
+};
+
 async function loadNav() {
   const nav = $("#nav");
   nav.replaceChildren();
   if (!token.get()) {
-    nav.append(h("a", { href: "/login" }, "Log in"), h("a", { href: "/register" }, "Sign up"));
+    nav.append(h("a", { href: "/login" }, "Log in"), h("a", { href: "/register" }, "Join"));
     return null;
   }
   try {
     me = (await api("/users/me")).data;
   } catch { return null; }
+
+  const kind = new URLSearchParams(location.search).get("kind");
+  const page = document.body.dataset.page;
+  const links = [
+    ["/", "Community", (page === "feed" && !kind) || page === "post"],
+    ["/?kind=question", "Questions", kind === "question"],
+    ["/?kind=project", "Projects", kind === "project"],
+    ["/members", "Members", page === "members"],
+  ];
   nav.append(
-    h("a", { href: "/" }, "Feed"),
-    h("a", { href: `/u/${encodeURIComponent(me.username)}` }, `@${me.username}`),
-    h("a", { href: "/account" }, "Account"),
-    h("button", { type: "button", onclick: () => { token.clear(); location.href = "/login"; } }, "Log out"),
+    h("div", { class: "nav-links" },
+      ...links.map(([href, label, active]) => h("a", {
+        href, class: active ? "active" : null, "aria-current": active ? "page" : null,
+      }, label))),
+    h("div", { class: "nav-account" },
+      h("a", { class: page === "profile" ? "nav-me active" : "nav-me", href: `/u/${encodeURIComponent(me.username)}`, "aria-current": page === "profile" ? "page" : null }, `@${me.username}`),
+      h("a", { href: "/account", class: page === "account" ? "active" : null, "aria-current": page === "account" ? "page" : null }, "Account"),
+      h("button", { type: "button", onclick: () => { token.clear(); location.href = "/login"; } }, "Log out")),
   );
   return me;
 }
@@ -152,8 +171,9 @@ function renderPost(item, { detail = false, onDeleted } = {}) {
     finally { voteButton.disabled = false; }
   });
 
+  const replyNoun = post.kind === "question" ? "answer" : "reply";
   const actions = h("div", { class: "post-actions" }, voteButton,
-    h("a", { class: "pill", href: `/post/${post.id}` }, `${item.comments} ${item.comments === 1 ? "reply" : "replies"}`));
+    h("a", { class: "pill", href: `/post/${post.id}` }, `${item.comments} ${item.comments === 1 ? replyNoun : replyNoun + "s"}`));
 
   if (me && me.id === post.owner_id) {
     actions.append(h("button", {
@@ -170,15 +190,20 @@ function renderPost(item, { detail = false, onDeleted } = {}) {
 
   const title = detail ? h("h1", { class: "post-title" }, post.title)
                        : h("h3", { class: "post-title" }, h("a", { href: `/post/${post.id}` }, post.title));
-  return h("article", { class: "post", "data-post-id": post.id },
+  return h("article", { class: `post post-${post.kind}`, "data-post-id": post.id },
     h("img", { class: "avatar", src: post.owner.image_url, alt: "", loading: "lazy" }),
     h("div", {},
       h("div", { class: "post-head" },
         h("a", { href: `/u/${encodeURIComponent(post.owner.username)}` }, post.owner.username),
-        ` · ${formatDate(post.created_at)}`,
-        post.published ? null : h("span", { class: "badge" }, "Draft")),
+        ` · ${formatDate(post.created_at)}`),
+      h("div", { class: "post-labels" },
+        post.kind !== "discussion" ? h("span", { class: `badge kind-badge kind-${post.kind}` }, POST_KIND_LABELS[post.kind] || "Discussion") : null,
+        post.kind === "question" && item.solved ? h("span", { class: "badge solved-badge" }, "Solved") : null,
+        h("span", { class: "badge topic-badge" }, POST_TOPIC_LABELS[post.topic] || "General"),
+        post.published ? null : h("span", { class: "badge draft-badge" }, "Draft")),
       title,
       h("p", { class: "post-body" }, post.content),
+      post.project_url ? h("a", { class: "project-link", href: post.project_url, target: "_blank", rel: "noopener noreferrer" }, "View project or demo ↗") : null,
       actions));
 }
 
@@ -214,23 +239,70 @@ function postList({ buildUrl }) {
 const pages = {
   async feed() {
     if (!(await requireLogin())) return;
-    const sort = $("#sort"), search = $("#search");
+    const params = new URLSearchParams(location.search);
+    const kind = ["question", "project"].includes(params.get("kind")) ? params.get("kind") : "";
+    const sort = $("#sort"), search = $("#search"), topic = $("#filter-topic");
+
+    // The server sends kind in the URL, so the nav links and the page heading agree.
+    if (kind === "question") {
+      $("#feed-title").textContent = "Questions from the community";
+      $("#feed-description").textContent = "Stuck on something? Ask here, and help someone else get unstuck.";
+      $("#list-heading").textContent = "Open questions";
+      $("#list-description").textContent = "Unanswered and answered questions from members";
+      $("#post-kind").value = "question";
+      $("#composer-title").textContent = "Ask a question";
+    } else if (kind === "project") {
+      $("#feed-title").textContent = "Projects worth a look";
+      $("#feed-description").textContent = "Share what you are building, get feedback, and find people to build with.";
+      $("#list-heading").textContent = "Project showcases";
+      $("#list-description").textContent = "Work in progress and finished projects from members";
+      $("#post-kind").value = "project";
+      $("#composer-title").textContent = "Share a project";
+    }
+
     const list = postList({
-      buildUrl: (limit, skip) =>
-        `/posts/?limit=${limit}&skip=${skip}&sort=${sort.value}&search=${encodeURIComponent(search.value.trim())}`,
+      buildUrl: (limit, skip) => {
+        const query = new URLSearchParams({ limit, skip, sort: sort.value });
+        if (search.value.trim()) query.set("search", search.value.trim());
+        if (topic.value) query.set("topic", topic.value);
+        if (kind) query.set("kind", kind);
+        return `/posts/?${query}`;
+      },
     });
     let timer;
     search.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(list.reload, 300); });
     sort.addEventListener("change", list.reload);
+    topic.addEventListener("change", list.reload);
 
     const composer = $("#composer");
+    const kindField = $("#post-kind"), projectField = $("#project-link-field");
+    const subtitles = {
+      discussion: "Questions, ideas, works in progress — bring them here.",
+      question: "Include what you tried and what happened.",
+      project: "What are you building, and what feedback do you want?",
+    };
+    const syncKind = () => {
+      projectField.hidden = kindField.value !== "project";
+      if (projectField.hidden) $("#project-url").value = "";
+      $("#composer-subtitle").textContent = subtitles[kindField.value] || subtitles.discussion;
+    };
+    kindField.addEventListener("change", syncKind);
+    syncKind();
+
     onSubmit(composer, async (form) => {
       await api("/posts/", { method: "POST", json: {
-        title: form.get("title").trim(), content: form.get("content").trim(), published: form.get("published") === "on",
+        title: form.get("title").trim(),
+        content: form.get("content").trim(),
+        published: form.get("published") === "on",
+        kind: form.get("kind"),
+        topic: form.get("topic"),
+        project_url: form.get("project_url") ? form.get("project_url").trim() : null,
       }});
       composer.reset();
       composer.querySelector("[name=published]").checked = true;
-      notice("Discussion published.", "success");
+      if (kind) kindField.value = kind;
+      syncKind();
+      notice(kind === "question" ? "Question posted." : kind === "project" ? "Project shared." : "Discussion published.", "success");
       list.reload();
     });
     list.reload();
@@ -259,30 +331,53 @@ const pages = {
     if (!(await requireLogin())) return;
     const postId = $("#post").dataset.postId;
     const commentsBox = $("#comments");
+    let postOwnerId = null;
+    let postKind = null;
 
     async function loadPost() {
       try {
         const { data } = await api(`/posts/${postId}`);
+        postOwnerId = data.Post.owner_id;
+        postKind = data.Post.kind;
         $("#post").replaceChildren(renderPost(data, { detail: true }));
+        $("#replies-title").textContent = postKind === "question" ? "Answers" : "Replies";
+        $("#replies-eyebrow").textContent = postKind === "question" ? "QUESTION" : "DISCUSSION";
+        const submit = $("#comment-form [type=submit]");
+        if (submit) submit.textContent = postKind === "question" ? "Post answer" : "Post reply";
+        $("#comment-content").placeholder = postKind === "question" ? "Write an answer…" : "Write a reply…";
         document.title = `${data.Post.title} · ${document.title.split("·").pop().trim()}`;
-      } catch (err) { $("#post").replaceChildren(h("p", { class: "notice error" }, err.message)); $("#comment-form").hidden = true; }
+      } catch (err) {
+        $("#post").replaceChildren(h("p", { class: "notice error" }, err.message));
+        $("#comment-form").hidden = true;
+      }
+    }
+
+    async function toggleAccepted(c) {
+      try { await api(`/comments/${c.id}/accept`, { method: "POST" }); await Promise.all([loadComments(), loadPost()]); }
+      catch (err) { notice(err.message); }
     }
 
     function renderComment(c) {
       const canDelete = me && (me.id === c.author.id || me.id === postOwnerId);
-      return h("article", { class: "comment" },
+      const canAccept = me && me.id === postOwnerId && postKind === "question";
+      return h("article", { class: c.accepted ? "comment accepted" : "comment" },
         h("img", { class: "avatar", src: c.author.image_url, alt: "" }),
         h("div", {},
-          h("div", { class: "post-head" }, h("a", { href: `/u/${encodeURIComponent(c.author.username)}` }, c.author.username), ` · ${formatDate(c.created_at)}`),
+          h("div", { class: "post-head" },
+            h("a", { href: `/u/${encodeURIComponent(c.author.username)}` }, c.author.username),
+            ` · ${formatDate(c.created_at)}`,
+            c.accepted ? h("span", { class: "badge accepted-badge" }, "Accepted answer") : null),
           h("p", {}, c.content),
-          canDelete ? h("button", { type: "button", class: "danger", onclick: async () => {
-            if (!confirm("Delete this reply?")) return;
-            try { await api(`/comments/${c.id}`, { method: "DELETE" }); loadComments(); loadPost(); }
-            catch (err) { notice(err.message); }
-          }}, "Delete") : null));
+          h("div", { class: "comment-actions" },
+            canAccept ? h("button", { type: "button", class: c.accepted ? "secondary" : "", onclick: () => toggleAccepted(c) },
+              c.accepted ? "Unaccept answer" : "Accept answer") : null,
+            canDelete ? h("button", { type: "button", class: "danger", onclick: async () => {
+              if (!confirm("Delete this reply?")) return;
+              try { await api(`/comments/${c.id}`, { method: "DELETE" }); loadComments(); loadPost(); }
+              catch (err) { notice(err.message); }
+            }}, "Delete") : null)));
     }
 
-    let postOwnerId = null;
     async function loadComments() {
       try {
         const { data } = await api(`/posts/${postId}/comments`);
@@ -291,7 +386,6 @@ const pages = {
       } catch (err) { notice(err.message); }
     }
 
-    try { postOwnerId = (await api(`/posts/${postId}`)).data.Post.owner_id; } catch { /* loadPost shows the error */ }
     await loadPost();
     if (postOwnerId !== null) await loadComments();
 
@@ -301,6 +395,41 @@ const pages = {
       form.reset();
       await Promise.all([loadComments(), loadPost()]);
     });
+  },
+
+  async members() {
+    if (!(await requireLogin())) return;
+    const grid = $("#members"), empty = $("#members-empty"), more = $("#members-more");
+    const search = $("#member-search");
+    const PAGE = 24;
+    let skip = 0;
+
+    async function load(reset) {
+      if (reset) { skip = 0; grid.replaceChildren(); }
+      more.disabled = true;
+      try {
+        const query = new URLSearchParams({ limit: PAGE, skip });
+        if (search.value.trim()) query.set("search", search.value.trim());
+        const { data, res } = await api(`/users/?${query}`);
+        for (const user of data) {
+          grid.append(h("a", { class: "member-card", href: `/u/${encodeURIComponent(user.username)}` },
+            h("img", { class: "avatar", src: user.image_url, alt: "" }),
+            h("div", { class: "member-info" },
+              h("strong", {}, `@${user.username}`),
+              h("span", { class: "member-bio" }, user.bio || "Student & developer on Gupshup."),
+              h("span", { class: "member-meta" }, `Joined ${new Date(user.created_at).toLocaleDateString(undefined, { month: "short", year: "numeric" })}`))));
+        }
+        skip += data.length;
+        more.hidden = skip >= Number(res.headers.get("X-Total-Count") || 0);
+        empty.hidden = grid.children.length > 0;
+      } catch (err) { notice(err.message); }
+      finally { more.disabled = false; }
+    }
+
+    let timer;
+    search.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => load(true), 300); });
+    more.addEventListener("click", () => load(false));
+    load(true);
   },
 
   async account() {

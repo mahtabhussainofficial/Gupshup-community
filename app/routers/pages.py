@@ -52,6 +52,11 @@ def account_page(request: Request):
     return _page(request, "account.html")
 
 
+@router.get("/members")
+def members_page(request: Request):
+    return _page(request, "members.html")
+
+
 @router.get("/post/{post_id}")
 def post_page(request: Request, post_id: int):
     return _page(request, "post.html", post_id=post_id)

@@ -22,8 +22,11 @@ def _posts_with_counts(db: Session, current_user: models.Users):
     comments = (select(func.count()).select_from(models.Comment)
                 .where(models.Comment.post_id == models.Post.id).correlate(models.Post).scalar_subquery())
     voted = exists().where(models.Votes.post_id == models.Post.id, models.Votes.user_id == current_user.id)
+    solved = exists().where(models.Comment.post_id == models.Post.id,
+                            models.Comment.accepted.is_(True))
     return (
-        db.query(models.Post, votes.label("votes"), comments.label("comments"), voted.label("voted"))
+        db.query(models.Post, votes.label("votes"), comments.label("comments"), voted.label("voted"),
+                 solved.label("solved"))
         .options(joinedload(models.Post.owner)),
         votes, comments,
     )
@@ -44,7 +47,10 @@ def _escape_like(text: str) -> str:
 @router.post("/", response_model=schemas.PostResponse, status_code=status.HTTP_201_CREATED)
 def create_post(post: schemas.PostCreate, db: Session = Depends(get_db),
                 current_user: models.Users = Depends(oauth2.get_current_user)):
-    new_post = models.Post(owner_id=current_user.id, **post.model_dump())
+    data = post.model_dump()
+    if data["project_url"] is not None:
+        data["project_url"] = str(data["project_url"])
+    new_post = models.Post(owner_id=current_user.id, **data)
     db.add(new_post)
     db.commit()
     db.refresh(new_post)
@@ -60,6 +66,8 @@ def read_posts(
     skip: int = Query(0, ge=0),
     search: Optional[str] = "",
     owner: Optional[str] = Query(None, description="Only posts by this username"),
+    kind: Optional[schemas.PostKind] = None,
+    topic: Optional[schemas.PostTopic] = None,
     sort: schemas.SortOption = "newest",
 ):
     query, votes, comments = _posts_with_counts(db, current_user)
@@ -70,6 +78,10 @@ def read_posts(
                               models.Post.content.ilike(pattern, escape="\\")))
     if owner:
         conditions.append(models.Post.owner.has(func.lower(models.Users.username) == owner.lower()))
+    if kind:
+        conditions.append(models.Post.kind == kind)
+    if topic:
+        conditions.append(models.Post.topic == topic)
 
     # The id is always the last sort key so pages never repeat or skip posts when
     # several posts tie on votes or time.
@@ -105,7 +117,10 @@ def update_post(id: int, updated_post: schemas.PostCreate, db: Session = Depends
     if post.owner_id != current_user.id:
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Not authorized to perform requested action")
 
-    for key, value in updated_post.model_dump().items():
+    update_data = updated_post.model_dump(exclude_unset=True)
+    if update_data.get("project_url") is not None:
+        update_data["project_url"] = str(update_data["project_url"])
+    for key, value in update_data.items():
         setattr(post, key, value)
     db.commit()
     db.refresh(post)

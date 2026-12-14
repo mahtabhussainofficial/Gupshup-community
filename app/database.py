@@ -32,8 +32,17 @@ def get_database_url() -> str:
 
 DATABASE_URL = get_database_url()
 
-# pool_pre_ping avoids "connection closed" errors after Azure idles a connection
-engine = create_engine(DATABASE_URL, pool_pre_ping=True)
+# pool_pre_ping avoids "connection closed" errors after Azure idles a connection.
+# 5 + 10 overflow = at most 15 connections per app process; keep this below the
+# PostgreSQL plan's connection limit if you run several replicas or workers.
+engine = create_engine(
+    DATABASE_URL,
+    pool_pre_ping=True,
+    pool_size=5,
+    max_overflow=10,
+    pool_recycle=1800,
+    pool_timeout=30,
+)
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
