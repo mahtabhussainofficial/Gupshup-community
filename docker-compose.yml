@@ -32,6 +32,7 @@ services:
       DATABASE_URL: postgresql://postgres:${DATABASE_PASSWORD}@db:5432/${DATABASE_NAME:-socialdb}
       SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in your .env file}
       ENVIRONMENT: production
+      WEB_CONCURRENCY: ${WEB_CONCURRENCY:-1}
       APP_BASE_URL: ${APP_BASE_URL:-http://localhost:8000}
       EMAIL_BACKEND: ${EMAIL_BACKEND:-console}
       EMAIL_FROM: ${EMAIL_FROM:-no-reply@gupshup.local}

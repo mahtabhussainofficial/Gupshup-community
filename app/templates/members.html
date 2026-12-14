@@ -2,15 +2,19 @@
 {% block title %}Members · {{ app_name }}{% endblock %}
 {% block page %}members{% endblock %}
 {% block content %}
-<div class="community-page members-page">
-  <header class="community-heading">
-    <div><p class="eyebrow">PEOPLE LEARNING &amp; BUILDING</p><h1>Meet the members</h1></div>
-    <p>Find students and developers to learn from, reply to, and build alongside.</p>
+<div class="narrow-page members-page">
+  <header class="page-head">
+    <h1>Members</h1>
+    <p id="members-count">People learning and building together.</p>
   </header>
+
   <div class="member-tools">
-    <label class="visually-hidden" for="member-search">Search members by username</label>
-    <input id="member-search" type="search" maxlength="30" placeholder="Search usernames" aria-label="Search members">
+    <label class="search-field">
+      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+      <input id="member-search" type="search" maxlength="30" placeholder="Search members" aria-label="Search members">
+    </label>
   </div>
+
   <section id="members" class="member-grid" aria-live="polite"></section>
   <p id="members-empty" class="empty-state" hidden><strong>No members found.</strong><span>Try a different username.</span></p>
   <button id="members-more" class="secondary load-more" hidden>Load more members</button>

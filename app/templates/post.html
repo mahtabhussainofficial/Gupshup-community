@@ -1,17 +1,29 @@
 {% extends "base.html" %}
-{% block title %}Discussion · {{ app_name }}{% endblock %}
+{% block title %}Post · {{ app_name }}{% endblock %}
 {% block page %}post{% endblock %}
 {% block content %}
 <div class="narrow-page detail-page">
-  <a class="back-link" href="/">← Community feed</a>
+  <a class="back-link" href="/">← Back to community</a>
   <section id="post" class="detail-post" data-post-id="{{ post_id }}" aria-live="polite"></section>
+
   <section class="replies-panel">
-    <header class="replies-heading"><div><p class="eyebrow" id="replies-eyebrow">DISCUSSION</p><h2 id="replies-title">Replies</h2></div></header>
+    <header class="section-head">
+      <h2 id="replies-title">Replies</h2>
+      <span id="replies-count" class="muted"></span>
+    </header>
+
     <form id="comment-form" class="reply-form" autocomplete="off">
-      <label class="visually-hidden" for="comment-content">Write a reply</label>
-      <textarea id="comment-content" name="content" rows="3" maxlength="1000" placeholder="Write a reply…" required></textarea>
-      <div class="reply-submit"><span class="field-hint">Keep replies respectful and on topic.</span><button type="submit">Post reply</button></div>
+      <img id="comment-avatar" class="avatar" src="/static/img/default-avatar.svg" alt="">
+      <div class="reply-body">
+        <label class="visually-hidden" for="comment-content">Write a reply</label>
+        <textarea id="comment-content" name="content" rows="3" maxlength="1000" placeholder="Write a reply…" required></textarea>
+        <div class="reply-submit">
+          <span class="field-hint">Keep replies respectful and on topic.</span>
+          <button type="submit">Reply</button>
+        </div>
+      </div>
     </form>
+
     <section id="comments" class="replies-list" aria-live="polite"></section>
   </section>
 </div>

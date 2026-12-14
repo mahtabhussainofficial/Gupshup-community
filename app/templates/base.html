@@ -3,27 +3,40 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f5f0">
+  <meta name="theme-color" content="#f2f4f3">
   <meta name="description" content="A community for students and developers to ask coding questions, share projects, and learn together.">
   <title>{% block title %}{{ app_name }}{% endblock %}</title>
   <link rel="icon" href="/static/img/default-avatar.svg">
-  <link rel="stylesheet" href="/static/css/style.css?v=5">
-  <script src="/static/js/app.js?v=5" defer></script>
+  <link rel="stylesheet" href="/static/css/style.css?v=6">
+  <script src="/static/js/app.js?v=6" defer></script>
 </head>
 <body data-page="{% block page %}{% endblock %}">
-  <header class="topbar">
-    <div class="topbar-inner">
-      <a class="brand" href="/" aria-label="{{ app_name }} community home">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="app-header">
+    <div class="app-header-inner">
+      <a class="brand" href="/" aria-label="{{ app_name }} home">
         <span class="brand-mark" aria-hidden="true">g</span>
-        <span>{{ app_name }}<small>student &amp; developer community</small></span>
+        <span class="brand-name">{{ app_name }}</span>
       </a>
-      <nav id="nav" aria-label="Main navigation"></nav>
+      <nav id="nav" class="primary-nav" aria-label="Main"></nav>
+      <div id="header-account" class="header-account"></div>
     </div>
   </header>
-  <main class="site-main">
+
+  <main id="main" class="site-main">
     <p id="notice" class="notice" role="status" hidden></p>
     {% block content %}{% endblock %}
   </main>
-  <footer class="site-footer"><span>{{ app_name }} · Learn, build, share.</span><a href="/">Back to discussions ↑</a></footer>
+
+  <footer class="site-footer">
+    <span>{{ app_name }} · a community for students and developers</span>
+    <nav aria-label="Footer">
+      <a href="/members">Members</a>
+      <a href="https://github.com/mahtabhussainofficial/Gupshup-community" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </nav>
+  </footer>
+
+  <nav id="tabbar" class="tabbar" aria-label="Primary" hidden></nav>
 </body>
 </html>

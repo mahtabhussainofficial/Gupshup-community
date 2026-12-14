@@ -69,6 +69,25 @@ def test_wrong_password_and_unknown_user_look_identical(client):
     assert wrong.json() == unknown.json()
 
 
+def test_repeated_failed_logins_are_throttled(client, alice):
+    from app.ratelimit import login_failures
+
+    login_failures.clear_all()
+    try:
+        for _ in range(8):
+            r = client.post("/login", data={"username": "alice", "password": "definitely-wrong"})
+            assert r.status_code == 401
+        blocked = client.post("/login", data={"username": "alice", "password": "password123"})
+        assert blocked.status_code == 429
+        assert blocked.headers["retry-after"] == "300"
+
+        # The limit is per account, so another member is not locked out.
+        register(client, "bob")
+        assert client.post("/login", data={"username": "bob", "password": "password123"}).status_code == 200
+    finally:
+        login_failures.clear_all()
+
+
 def test_protected_routes_need_a_token(client):
     assert client.get("/posts/").status_code == 401
     assert client.get("/users/me").status_code == 401

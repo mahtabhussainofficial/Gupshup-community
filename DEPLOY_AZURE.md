@@ -1,126 +1,226 @@
-# Deploying to Microsoft Azure (student account)
+# Deploying Gupshup on Azure Container Apps
 
-> **Honest status:** the app, Docker files and migrations were tested locally (see README). These Azure steps
-> follow Microsoft's documented behaviour but were **not run against a real Azure subscription** by the person
-> who wrote them. Expect to hit one or two portal surprises. When you do, copy the exact error text and ask.
+This is the deployment path the live site uses:
 
-## What Azure gives students (checked November 2026)
+| Item | Value |
+| --- | --- |
+| Resource group | `gupshup-rg` |
+| Container App | `gupshup` |
+| Region | Central India |
+| Public URL | <https://gupshup.blacktree-a2b26761.centralindia.azurecontainerapps.io/> |
+| Image | `ghcr.io/mahtabhussainofficial/gupshup-community` |
+| Database | Azure Database for PostgreSQL |
 
-- **Azure for Students:** a $100 credit valid for 12 months, no credit card, renewable yearly while you are a
-  student. Re-check the offer page yourself; Microsoft changes these programs.
-- **PostgreSQL Flexible Server, Burstable B1ms:** Microsoft's free-services list includes 750 hours/month, 32 GB
-  storage and 32 GB backup for 12 months. The storage meter counts the **provisioned** size, so choose 32 GB, not more.
-- **App Service Free (F1):** 60 CPU-minutes/day, 1 GB RAM, 1 GB storage, no SLA, no custom domain or SSL.
-  It runs **Python code**, but **not custom Docker containers**. Running a Docker image on App Service needs
-  at least the **Basic (B1)** plan, which uses your credit.
+The app is a normal Docker container. Azure does not build from the Git repository; it
+pulls an image from GitHub Container Registry (GHCR).
 
-## Pick one path
+---
 
-| | Path A: code deploy | Path B: Docker image |
-|---|---|---|
-| App Service plan | **F1 (free)** | B1 or higher (uses credit, roughly a monthly cost) |
-| Uses your Dockerfile | no | yes |
-| Good for | learning, a live demo link for your CV | showing real container skills |
-| Limitation | stops for the day after 60 CPU-minutes; app sleeps when idle | credit drains while it runs |
+## Update the live site
 
-Start with **Path A** to get a live URL cheaply. Do **Path B** later, or run the Docker stack locally with
-`docker compose up --build` to demonstrate Docker without paying anything.
+### 1. Publish a new image
 
-## Step 0: protect your credit
+Push to `main`, or run **Actions → Publish Gupshup container → Run workflow** in GitHub.
+The workflow builds the Dockerfile and publishes:
 
-1. Portal → **Cost Management → Budgets** → create a budget of $20 with an email alert.
-2. Put everything in **one resource group** (`gupshup-rg` below). When finished experimenting, deleting the
-   resource group deletes everything inside it and stops all charges.
-3. Choose a **region** and use it for everything. If the portal says a region is not allowed for your
-   subscription or that PostgreSQL is unavailable there, pick another region from the list it offers.
-
-## Step 1: database (both paths)
-
-Azure CLI (install it, then `az login`). Replace the values in `< >`. Use a strong password made of letters and digits
-to avoid URL-escaping problems.
-
-```powershell
-az group create --name gupshup-rg --location <region>
-
-az postgres flexible server create `
-  --resource-group gupshup-rg --name <unique-db-name> --location <region> `
-  --tier Burstable --sku-name Standard_B1ms --storage-size 32 --version 16 `
-  --admin-user gupshupadmin --admin-password <DB_PASSWORD> `
-  --database-name gupshup --public-access 0.0.0.0
+```text
+ghcr.io/mahtabhussainofficial/gupshup-community:latest
+ghcr.io/mahtabhussainofficial/gupshup-community:<full-commit-sha>
 ```
 
-`--public-access 0.0.0.0` adds the firewall rule that lets *Azure services* (your web app) connect. To also run
-migrations or `psql` from your own computer, add your IP: Portal → your server → **Networking → Add current client IP**.
+Wait for the run to finish successfully. Use the full commit SHA when deploying, not
+`latest`, so you can tell exactly which version is live.
 
-Your connection string (this app converts it to the psycopg driver automatically):
+The first time an image is published, open the package under the GitHub account's
+**Packages** page and set its visibility to **Public**. Azure pulls it anonymously.
 
-```
-postgresql://gupshupadmin:<DB_PASSWORD>@<unique-db-name>.postgres.database.azure.com:5432/gupshup?sslmode=require
-```
+### 2. Update the Container App
 
-## Step 2A: web app, code deploy (free F1)
+Open **Cloud Shell** (Bash) in the Azure Portal and run:
 
-```powershell
-az appservice plan create --resource-group gupshup-rg --name gupshup-plan --is-linux --sku F1
+```bash
+IMAGE_TAG="<full-commit-sha>"
 
-az webapp create --resource-group gupshup-rg --plan gupshup-plan `
-  --name <unique-app-name> --runtime "PYTHON:3.12"
-
-az webapp config appsettings set --resource-group gupshup-rg --name <unique-app-name> --settings `
-  SCM_DO_BUILD_DURING_DEPLOYMENT=true `
-  SECRET_KEY=<64-hex-chars> `
-  DATABASE_URL="postgresql://gupshupadmin:<DB_PASSWORD>@<unique-db-name>.postgres.database.azure.com:5432/gupshup?sslmode=require" `
-  ENVIRONMENT=production `
-  APP_BASE_URL=https://<unique-app-name>.azurewebsites.net `
-  CORS_ORIGINS=https://<unique-app-name>.azurewebsites.net `
-  MEDIA_DIR=/home/media
-
-az webapp config set --resource-group gupshup-rg --name <unique-app-name> --startup-file "startup.sh"
+az containerapp update \
+  --name gupshup \
+  --resource-group gupshup-rg \
+  --image "ghcr.io/mahtabhussainofficial/gupshup-community:${IMAGE_TAG}"
 ```
 
-Generate `SECRET_KEY` with `python -c "import secrets; print(secrets.token_hex(32))"`. Never reuse your local one.
+Azure creates a new revision and moves traffic to it. The container runs
+`alembic upgrade head` before starting Uvicorn, so database migrations are applied
+automatically.
 
-Deploy: zip the project **contents** (not the parent folder, and without `venv`, `.env`, `.git`, `media`, `tests`),
-then:
+### 3. Verify
 
-```powershell
-az webapp deploy --resource-group gupshup-rg --name <unique-app-name> --src-path app.zip --type zip
+```bash
+FQDN="$(az containerapp show \
+  --name gupshup \
+  --resource-group gupshup-rg \
+  --query 'properties.configuration.ingress.fqdn' \
+  --output tsv)"
+
+curl -fsS "https://${FQDN}/health"
 ```
 
-Open `https://<unique-app-name>.azurewebsites.net/health`. You want `{"status":"ok","database":"ok"}`.
-If not: Portal → your web app → **Log stream** shows the startup errors (`alembic` failures, missing settings).
+Expected response:
 
-`/home` is the folder App Service keeps across restarts, so uploaded profile pictures survive restarts there.
-Confirm in the portal that your files are still there after a restart before relying on it.
+```json
+{"status":"ok","database":"ok"}
+```
 
-## Step 2B: web app, Docker image (B1 or higher)
+Then open the site and hard-refresh with **Ctrl+Shift+R**.
 
-1. Build and push an image to a registry. Easiest: a free public repository on Docker Hub or GitHub Container
-   Registry (`docker build -t <you>/gupshup:1 .` then `docker push`). Never put secrets inside the image.
-2. Create a **B1** plan (`--sku B1`) and a web app with `--deployment-container-image-name <you>/gupshup:1`.
-3. Settings: the same as Step 2A (minus `SCM_DO_BUILD_DURING_DEPLOYMENT`), plus `WEBSITES_PORT=8000` and
-   `WEBSITES_ENABLE_APP_SERVICE_STORAGE=true` (keeps `/home` persistent), with `MEDIA_DIR=/home/media`.
-4. The container's entrypoint already runs `alembic upgrade head` and then starts the server.
+If the new revision fails, roll back by pointing the app at the previous image tag:
 
-## Email on Azure
+```bash
+az containerapp update \
+  --name gupshup \
+  --resource-group gupshup-rg \
+  --image "ghcr.io/mahtabhussainofficial/gupshup-community:<previous-commit-sha>"
+```
 
-The default `EMAIL_BACKEND=console` only prints to the logs, so users would never receive a reset link.
-For a live demo set `EMAIL_BACKEND=smtp` plus `SMTP_HOST`, `SMTP_PORT=587`, `SMTP_USERNAME`, `SMTP_PASSWORD`,
-`EMAIL_FROM` as app settings. Any SMTP provider works. Gmail works for learning if you turn on 2-step
-verification and create an **App Password** (never your real password).
+---
 
-## HTTPS, Nginx and reverse proxies (concepts, since you asked for them)
+## Environment variables
 
-- On App Service, Azure's front end already terminates **HTTPS/TLS** for `*.azurewebsites.net` and forwards plain
-  HTTP to your container. That is a **reverse proxy**. It is why the start command has `--proxy-headers`:
-  the app trusts the `X-Forwarded-*` headers to learn the original request was HTTPS.
-- On your own Linux server you would run **Nginx** in front of the app: Nginx holds the TLS certificate
-  (free from Let's Encrypt), serves static files, and forwards other requests to `uvicorn` on localhost.
-- A custom domain with its own certificate is a paid or higher-tier feature on App Service (not on F1).
-  You do not need one for learning.
+Set these on the Container App. Secrets should use `secretref:` rather than plain values.
 
-## Known limits of this setup
+| Variable | Example / notes |
+| --- | --- |
+| `DATABASE_URL` | `postgresql://user:password@server.postgres.database.azure.com:5432/gupshup?sslmode=require` |
+| `SECRET_KEY` | Long random value. Never reuse a development key. |
+| `APP_BASE_URL` | Public HTTPS URL, used in password-reset links. |
+| `ENVIRONMENT` | `production` |
+| `EMAIL_BACKEND` | `smtp` for real password-reset email, otherwise `console`. |
+| `EMAIL_FROM` | Sender address for reset emails. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_USE_TLS` | Required when email is enabled. |
+| `MEDIA_DIR` | `/data/media` (the Dockerfile default). |
+| `WEB_CONCURRENCY` | Optional. Default `1`. Raise only after checking CPU, memory, and database connections. |
 
-- Login tokens last 30 minutes with no refresh, and a password reset does not invalidate tokens already issued.
-- No rate limiting on login or password reset yet.
-- Profile pictures live on the app's disk, not in blob storage.
+Create secrets:
+
+```bash
+az containerapp secret set \
+  --name gupshup \
+  --resource-group gupshup-rg \
+  --secrets \
+    database-url="postgresql://..." \
+    secret-key="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+```
+
+Then reference them:
+
+```bash
+az containerapp update \
+  --name gupshup \
+  --resource-group gupshup-rg \
+  --set-env-vars \
+    DATABASE_URL=secretref:database-url \
+    SECRET_KEY=secretref:secret-key \
+    APP_BASE_URL=https://your-public-url \
+    ENVIRONMENT=production
+```
+
+---
+
+## First-time setup
+
+These are the main steps if you are creating a new environment rather than updating the
+existing one.
+
+1. Create a resource group:
+
+   ```bash
+   az group create --name gupshup-rg --location centralindia
+   ```
+
+2. Create an Azure Database for PostgreSQL flexible server and a `gupshup` database.
+   Allow Azure services to connect. Copy the connection string and append
+   `?sslmode=require`.
+
+3. Create a Container Apps environment:
+
+   ```bash
+   az containerapp env create \
+     --name gupshup-env \
+     --resource-group gupshup-rg \
+     --location centralindia
+   ```
+
+4. Create the Container App:
+
+   ```bash
+   az containerapp create \
+     --name gupshup \
+     --resource-group gupshup-rg \
+     --environment gupshup-env \
+     --image ghcr.io/mahtabhussainofficial/gupshup-community:latest \
+     --target-port 8000 \
+     --ingress external \
+     --min-replicas 1 \
+     --max-replicas 1 \
+     --env-vars \
+       DATABASE_URL=secretref:database-url \
+       SECRET_KEY=secretref:secret-key \
+       APP_BASE_URL=https://your-public-url \
+       ENVIRONMENT=production \
+       MEDIA_DIR=/data/media
+   ```
+
+5. Set the database and secret values (see above), then check `/health`.
+
+### Profile pictures and replicas
+
+The app writes uploads to disk (`MEDIA_DIR`). A Container App's local disk is tied to the
+revision, so uploads can disappear when a revision is replaced. For anything beyond a
+single demo replica:
+
+- mount an Azure Files share at `/data/media`, or
+- move image storage to Azure Blob Storage.
+
+Until then, keep `--max-replicas 1` and treat profile pictures as non-critical.
+
+---
+
+## Costs and cleanup
+
+- Keep a budget alert in **Cost Management → Budgets**.
+- PostgreSQL flexible server and Container Apps bill while they exist, even with little
+  traffic.
+- To remove everything:
+
+  ```bash
+  az group delete --name gupshup-rg --yes --no-wait
+  ```
+
+  This deletes the database as well. Export anything you need first.
+
+---
+
+## Troubleshooting
+
+**The site still shows the old version.** Check that the workflow finished, that you used
+the new commit SHA, and that the new revision is healthy. Hard-refresh the browser.
+
+**The container cannot pull the image.** Make the GHCR package public, or configure a
+registry credential on the Container App.
+
+**The container starts and exits.** Check the revision logs:
+
+```bash
+az containerapp logs show \
+  --name gupshup \
+  --resource-group gupshup-rg \
+  --follow
+```
+
+The usual causes are a wrong `DATABASE_URL`, a missing `SECRET_KEY`, or a database
+firewall rule that does not allow Azure services.
+
+**Migrations fail during startup.** Run them once from a machine that can reach the
+database, or fix the failing migration before deploying again:
+
+```bash
+DATABASE_URL="postgresql://..." alembic upgrade head
+```

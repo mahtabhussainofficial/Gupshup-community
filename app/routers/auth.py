@@ -2,13 +2,14 @@ import hashlib
 import secrets
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from fastapi.security.oauth2 import OAuth2PasswordRequestForm
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from .. import database, mailer, models, oauth2, schemas, utils
 from ..config import settings
+from ..ratelimit import login_failures
 
 router = APIRouter(tags=['authentication'])
 
@@ -18,20 +19,35 @@ def _hash_token(raw_token: str) -> str:
 
 
 @router.post("/login", response_model=schemas.Token)
-def login(user_credentials: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(database.get_db)):
+def login(request: Request, user_credentials: OAuth2PasswordRequestForm = Depends(),
+          db: Session = Depends(database.get_db)):
     # The form field is called "username" (OAuth2 standard) but we accept email OR username.
     identifier = user_credentials.username.strip().lower()
+    client_ip = request.client.host if request.client else "unknown"
+    throttle_key = f"{client_ip}:{identifier}"
+
+    # Stop a script from trying thousands of passwords. A real person who mistypes a
+    # few times is unaffected; the window resets after 15 minutes.
+    if login_failures.blocked(throttle_key):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many failed login attempts. Try again in a few minutes.",
+            headers={"Retry-After": "300"},
+        )
+
     user = db.query(models.Users).filter(
         or_(func.lower(models.Users.email) == identifier, func.lower(models.Users.username) == identifier)
     ).first()
 
     # Same message for "no such user" and "wrong password" so attackers cannot probe for accounts.
     if not user or not utils.verify(user_credentials.password, user.password):
+        login_failures.record_failure(throttle_key)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid credentials",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    login_failures.clear(throttle_key)
     access_token = oauth2.create_access_token(data={"user_id": user.id})
     return {"access_token": access_token, "token_type": "bearer"}
 
