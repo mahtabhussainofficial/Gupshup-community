@@ -112,6 +112,7 @@ async function loadNav() {
     me = (await api("/users/me")).data;
   } catch { return null; }
   nav.append(
+    h("a", { href: "/" }, "Feed"),
     h("a", { href: `/u/${encodeURIComponent(me.username)}` }, `@${me.username}`),
     h("a", { href: "/account" }, "Account"),
     h("button", { type: "button", onclick: () => { token.clear(); location.href = "/login"; } }, "Log out"),

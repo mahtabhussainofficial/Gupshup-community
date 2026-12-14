@@ -1,18 +1,30 @@
 {% extends "base.html" %}
-{% block title %}Sign up · {{ app_name }}{% endblock %}
+{% block title %}Join the conversation · {{ app_name }}{% endblock %}
 {% block page %}register{% endblock %}
 {% block content %}
-<h1>Create your account</h1>
-<form id="register-form" class="stack">
-  <label for="email">Email</label>
-  <input id="email" name="email" type="email" autocomplete="email" required>
-  <label for="username">Username</label>
-  <input id="username" name="username" autocomplete="username" pattern="[A-Za-z0-9_]{3,30}" minlength="3" maxlength="30" required>
-  <small class="muted">3–30 letters, numbers or underscores. Other people see this, not your email.</small>
-  <label for="password">Password</label>
-  <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" required>
-  <small class="muted">At least 8 characters.</small>
-  <button type="submit">Sign up</button>
-</form>
-<p class="muted">Already registered? <a href="/login">Log in</a></p>
+<section class="auth-layout">
+  <div class="auth-story">
+    <p class="eyebrow"><span class="eyebrow-dot"></span> THERE’S ROOM FOR YOU</p>
+    <h1>Pull up a chair.<br><em>Say hello.</em></h1>
+    <p>Meet thoughtful people, swap stories, and find your kind of conversation.</p>
+    <div class="auth-aside-note"><span aria-hidden="true">✳</span><p>No pressure to be anyone but yourself. That’s the whole point.</p></div>
+  </div>
+  <div class="auth-card">
+    <p class="eyebrow">A FRESH START</p>
+    <h2>Create your account</h2>
+    <p class="auth-caption">A couple of details and you’re part of the conversation.</p>
+    <form id="register-form" class="stack">
+      <label for="email">Email address</label>
+      <input id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required>
+      <label for="username">Choose a username</label>
+      <input id="username" name="username" autocomplete="username" pattern="[A-Za-z0-9_]{3,30}" minlength="3" maxlength="30" placeholder="how people will know you" required>
+      <small class="field-hint">3–30 letters, numbers or underscores. Your email stays private.</small>
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" placeholder="At least 8 characters" required>
+      <small class="field-hint">Use at least 8 characters.</small>
+      <button type="submit" class="wide-button">Join the community <span aria-hidden="true">→</span></button>
+    </form>
+    <p class="auth-switch">Already have an account? <a href="/login">Log in</a></p>
+  </div>
+</section>
 {% endblock %}
