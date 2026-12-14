@@ -1,6 +1,6 @@
 from typing import List
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Response, UploadFile, status
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from .. import images, models, oauth2, schemas, storage, utils
 from ..config import settings
 from ..database import get_db
+from ..ratelimit import login_failures
 
 router = APIRouter(prefix="/users", tags=['users'])
 
@@ -109,6 +110,30 @@ def remove_picture(db: Session = Depends(get_db),
     storage.delete_profile_image(old_file)
     db.refresh(current_user)
     return current_user
+
+
+@router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
+def delete_me(request: Request, payload: schemas.DeleteAccount, db: Session = Depends(get_db),
+              current_user: models.Users = Depends(oauth2.get_current_user)):
+    # Password confirmation goes through the same throttle as login, so a stolen token
+    # cannot be used to guess the password through this route.
+    client_ip = request.client.host if request.client else "unknown"
+    throttle_key = f"delete-account:{client_ip}:{current_user.id}"
+    if login_failures.blocked(throttle_key):
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many wrong passwords. Try again in a few minutes.",
+            headers={"Retry-After": "300"},
+        )
+    if not utils.verify(payload.password, current_user.password):
+        login_failures.record_failure(throttle_key)
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Password is incorrect")
+    login_failures.clear(throttle_key)
+    image_file = current_user.image_file
+    db.delete(current_user)  # posts, comments, votes and reset tokens cascade in the database
+    db.commit()
+    storage.delete_profile_image(image_file)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/", response_model=List[schemas.UserPublic])

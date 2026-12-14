@@ -24,6 +24,8 @@ from another API client.
 - Mark one answer on a question as **accepted**. The question shows as solved in the feed.
 - Search posts, filter by topic, and sort by newest, oldest, most liked, or most replies.
 - Browse and search the member directory.
+- Delete your account from **Account settings** after confirming your password. Your posts,
+  replies and likes are removed with it.
 
 The interface is server-rendered HTML with plain JavaScript. There is no frontend build
 step: editing a template, CSS file, or `app.js` is enough.
@@ -151,11 +153,11 @@ behaviour such as timezone-aware timestamps and partial indexes.
 pytest
 ```
 
-Current coverage: **63 tests**, including registration and login, the failed-login
-throttle, profiles and image uploads, password reset, drafts and visibility, post types
-and topics, accepted answers, voting, comments, member search, pagination, HTML pages,
-security headers, health checks, and a check that Alembic migrations produce the same
-schema as the SQLAlchemy models.
+Current coverage: **65 tests**, including registration and login, the failed-login
+throttle, profiles and image uploads, password reset, account deletion, drafts and
+visibility, post types and topics, accepted answers, voting, comments, member search,
+pagination, HTML pages, security headers, health checks, and a check that Alembic
+migrations produce the same schema as the SQLAlchemy models.
 
 GitHub Actions runs the same suite on every push to `main` and on pull requests
 ([`.github/workflows/test.yml`](.github/workflows/test.yml)).
@@ -180,7 +182,7 @@ Authorization: Bearer <access-token>
 | Area | Endpoints |
 | --- | --- |
 | Auth | `POST /login`, `POST /forgot-password`, `POST /reset-password` |
-| Users | `POST /users/`, `GET /users/`, `GET /users/me`, `PATCH /users/me`, `POST /users/me/password`, `POST/DELETE /users/me/picture`, `GET /users/{username}` |
+| Users | `POST /users/`, `GET /users/`, `GET /users/me`, `PATCH /users/me`, `DELETE /users/me`, `POST /users/me/password`, `POST/DELETE /users/me/picture`, `GET /users/{username}` |
 | Posts | `POST /posts/`, `GET /posts/`, `GET /posts/{id}`, `PUT /posts/{id}`, `DELETE /posts/{id}` |
 | Votes | `POST /vote/` |
 | Comments | `GET/POST /posts/{post_id}/comments`, `POST /comments/{id}/accept`, `DELETE /comments/{id}` |
@@ -194,7 +196,8 @@ Authorization: Bearer <access-token>
 interface can paginate without downloading everything.
 
 Login uses the OAuth2 form format with `username` and `password`. The `username` field
-accepts either a username or an email address.
+accepts either a username or an email address. `DELETE /users/me` asks for the account
+password in the body: `{"password": "..."}`.
 
 ### Web pages
 
@@ -281,7 +284,10 @@ Implemented:
 - bcrypt password hashes; passwords are never stored or returned.
 - Identical error for an unknown account and a wrong password.
 - JWT bearer tokens with an expiry.
-- Failed-login throttle: 8 failed attempts per IP and account in 15 minutes.
+- Failed-login throttle: 8 failed attempts per IP and account in 15 minutes. The same
+  limit covers password confirmation when deleting an account.
+- Account deletion requires the current password and removes the member's posts, replies
+  and likes through database cascades.
 - Password-reset tokens are random, stored only as hashes, expire, and work once.
 - Reset requests return the same response whether the email exists or not.
 - Draft posts are invisible to everyone except their owner.

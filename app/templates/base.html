@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#f2f4f3">
   <meta name="description" content="A community for students and developers to ask coding questions, share projects, and learn together.">
   <title>{% block title %}{{ app_name }}{% endblock %}</title>
-  <link rel="icon" href="/static/img/default-avatar.svg">
-  <link rel="stylesheet" href="/static/css/style.css?v=6">
-  <script src="/static/js/app.js?v=6" defer></script>
+  <link rel="icon" type="image/svg+xml" href="/static/img/logo.svg?v=7">
+  <link rel="stylesheet" href="/static/css/style.css?v=7">
+  <script src="/static/js/app.js?v=7" defer></script>
 </head>
 <body data-page="{% block page %}{% endblock %}">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -16,7 +16,7 @@
   <header class="app-header">
     <div class="app-header-inner">
       <a class="brand" href="/" aria-label="{{ app_name }} home">
-        <span class="brand-mark" aria-hidden="true">g</span>
+        <img class="brand-logo" src="/static/img/logo.svg" width="32" height="32" alt="">
         <span class="brand-name">{{ app_name }}</span>
       </a>
       <nav id="nav" class="primary-nav" aria-label="Main"></nav>

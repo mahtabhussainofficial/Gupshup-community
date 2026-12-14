@@ -125,6 +125,50 @@ def test_change_password(client, alice):
     assert client.post("/login", data={"username": "alice", "password": "brandnew123"}).status_code == 200
 
 
+def test_delete_account_requires_password_and_removes_their_data(client, alice, bob):
+    _, h = alice
+    _, bob_h = bob
+    own_post = client.post("/posts/", json={"title": "Bye", "content": "Soon gone"}, headers=h).json()
+    other_post = client.post("/posts/", json={"title": "Stays", "content": "Still here"}, headers=bob_h).json()
+    client.post(f"/posts/{other_post['id']}/comments", json={"content": "alice was here"}, headers=h)
+    client.post("/vote/", json={"post_id": other_post["id"], "dir": 1}, headers=h)
+
+    wrong = client.request("DELETE", "/users/me", json={"password": "wrongwrong"}, headers=h)
+    assert wrong.status_code == 400
+
+    deleted = client.request("DELETE", "/users/me", json={"password": "password123"}, headers=h)
+    assert deleted.status_code == 204
+
+    # The old token no longer works and the account cannot log in again.
+    assert client.get("/users/me", headers=h).status_code == 401
+    assert client.post("/login", data={"username": "alice", "password": "password123"}).status_code == 401
+
+    # Her post is gone, along with her reply and like on Bob's post.
+    assert client.get(f"/posts/{own_post['id']}", headers=bob_h).status_code == 404
+    assert client.get(f"/posts/{other_post['id']}/comments", headers=bob_h).json() == []
+    assert client.get(f"/posts/{other_post['id']}", headers=bob_h).json()["votes"] == 0
+    assert client.get("/users/alice", headers=bob_h).status_code == 404
+
+    # The username can be reused after deletion.
+    assert register(client, "alice")["username"] == "alice"
+
+
+def test_delete_account_wrong_password_is_throttled(client, alice):
+    from app.ratelimit import login_failures
+
+    login_failures.clear_all()
+    try:
+        _, h = alice
+        for _ in range(8):
+            r = client.request("DELETE", "/users/me", json={"password": "wrongwrong"}, headers=h)
+            assert r.status_code == 400
+        blocked = client.request("DELETE", "/users/me", json={"password": "password123"}, headers=h)
+        assert blocked.status_code == 429
+        assert blocked.headers["retry-after"] == "300"
+    finally:
+        login_failures.clear_all()
+
+
 # ---------- profile picture ----------
 
 def test_upload_valid_picture_is_resized_square_jpeg(client, alice):

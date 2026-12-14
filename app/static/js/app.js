@@ -207,7 +207,7 @@ async function loadNav() {
       href: item.href,
       class: item.active ? "active" : null,
       "aria-current": item.active ? "page" : null,
-    }, item.label));
+    }, icon(item.icon), h("span", {}, item.label)));
   }
 
   accountBox.append(accountMenu(me));
@@ -348,7 +348,7 @@ async function loadRail() {
         h("img", { class: "avatar", src: user.image_url, alt: "", loading: "lazy" }),
         h("span", { class: "rail-member-text" },
           h("strong", {}, `@${user.username}`),
-          h("span", {}, user.bio || "Student & developer"))))));
+          h("span", {}, user.bio || "New to Gupshup"))))));
     if (!data.length) memberList.append(h("li", { class: "muted" }, "No other members yet."));
   }
 
@@ -411,7 +411,7 @@ const pages = {
     const composer = $("#composer");
     const kindField = $("#post-kind"), projectField = $("#project-link-field");
     const placeholders = {
-      discussion: "Share what you're working on, ask a question, or start a discussion…",
+      discussion: "Share something with the community…",
       question: "What are you stuck on? Add what you tried and what happened…",
       project: "What are you building? Add a link and ask for feedback…",
     };
@@ -565,7 +565,7 @@ const pages = {
             h("img", { class: "avatar", src: user.image_url, alt: "", loading: "lazy" }),
             h("div", { class: "member-info" },
               h("strong", {}, `@${user.username}`),
-              h("span", { class: "member-bio" }, user.bio || "Student & developer on Gupshup"),
+              h("span", { class: "member-bio" }, user.bio || "New to Gupshup"),
               h("span", { class: "member-meta" }, `Joined ${new Date(user.created_at).toLocaleDateString(undefined, { month: "short", year: "numeric" })}`))));
         }
         skip += data.length;
@@ -619,11 +619,47 @@ const pages = {
       passwordForm.reset();
       notice("Password changed.", "success");
     });
+
+    const deleteDialog = $("#delete-dialog");
+    const deleteForm = $("#delete-form");
+    const deleteError = $("#delete-error");
+    $("#delete-account").addEventListener("click", () => {
+      deleteForm.reset();
+      deleteError.hidden = true;
+      deleteDialog.showModal();
+      $("#delete-password").focus();
+    });
+    const closeDeleteDialog = () => {
+      deleteDialog.close();
+      $("#delete-account").focus();
+    };
+    $("#delete-cancel").addEventListener("click", closeDeleteDialog);
+    deleteDialog.addEventListener("click", (event) => {
+      if (event.target === deleteDialog) closeDeleteDialog();
+    });
+    deleteForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      deleteError.hidden = true;
+      const button = deleteForm.querySelector("button[type=submit]");
+      button.disabled = true;
+      try {
+        await api("/users/me", { method: "DELETE", json: { password: $("#delete-password").value } });
+        token.clear();
+        location.href = "/login?deleted=1";
+      } catch (err) {
+        deleteError.textContent = err.message;
+        deleteError.hidden = false;
+        button.disabled = false;
+      }
+    });
   },
 
   async login() {
     await loadNav();
     if (me) { location.href = safeNext(); return; }
+    if (new URLSearchParams(location.search).get("deleted") === "1") {
+      notice("Your account has been deleted.", "success");
+    }
     onSubmit($("#login-form"), async (form) => {
       // The login endpoint expects form-encoded data (OAuth2 standard), not JSON.
       const body = new URLSearchParams({ username: form.get("username").trim(), password: form.get("password") });

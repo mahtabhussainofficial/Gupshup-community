@@ -79,6 +79,10 @@ class ChangePassword(BaseModel):
     _new = field_validator("new_password")(_check_password)
 
 
+class DeleteAccount(BaseModel):
+    password: str = Field(min_length=1, max_length=200)
+
+
 class UserLogin(BaseModel):
     email: EmailStr
     password: str

@@ -44,5 +44,24 @@
       <button type="submit">Update password</button>
     </form>
   </section>
+
+  <section class="settings-card danger-zone">
+    <div class="settings-heading"><div><h2>Delete account</h2><p>Remove your profile, posts, replies and likes for good.</p></div></div>
+    <button type="button" id="delete-account" class="btn-danger">Delete my account</button>
+  </section>
 </div>
+
+<dialog id="delete-dialog" class="dialog" aria-labelledby="delete-dialog-title">
+  <form id="delete-form" class="dialog-form">
+    <h2 id="delete-dialog-title">Delete your account?</h2>
+    <p>Your posts, replies, likes and profile picture will be removed. This cannot be undone.</p>
+    <label for="delete-password">Confirm your password</label>
+    <input id="delete-password" name="password" type="password" autocomplete="current-password" required>
+    <p id="delete-error" class="dialog-error" hidden></p>
+    <div class="dialog-actions">
+      <button type="button" id="delete-cancel" class="secondary">Cancel</button>
+      <button type="submit" class="btn-danger">Delete account</button>
+    </div>
+  </form>
+</dialog>
 {% endblock %}
